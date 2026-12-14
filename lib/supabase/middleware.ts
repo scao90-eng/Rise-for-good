@@ -38,7 +38,9 @@ export async function updateSession(request: NextRequest) {
     url.searchParams.set('next', pathname);
     return NextResponse.redirect(url);
   }
-  if (user && pathname === '/login') {
+  // Con ?error= la pagina di login deve mostrare il messaggio (es. account non attivo),
+  // altrimenti /oggi rimanderebbe a /login e si creerebbe un ciclo di redirect.
+  if (user && pathname === '/login' && !request.nextUrl.searchParams.has('error')) {
     const url = request.nextUrl.clone();
     url.pathname = '/oggi';
     url.search = '';

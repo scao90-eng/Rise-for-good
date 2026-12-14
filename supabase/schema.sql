@@ -368,6 +368,11 @@ create policy doc_adm on documenti for all to authenticated using (is_admin()) w
 create policy doc_tutor_sel on documenti for select to authenticated using (is_staff() and creato_da = auth.uid());
 create policy doc_tutor_ins on documenti for insert to authenticated with check (is_staff() and creato_da = auth.uid());
 
+-- I progetti Supabase recenti non danno più accesso automatico alle tabelle:
+-- i permessi vanno concessi esplicitamente. Le regole RLS sopra restano il filtro.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
 grant execute on function is_admin(), is_staff(), tutor_di_iscrizione(uuid), persona_visibile(uuid) to authenticated;
 grant execute on function emetti_fattura(text, text, numeric, date, uuid, uuid, text, text, metodo_pagamento, date) to authenticated;
 revoke execute on function emetti_fattura(text, text, numeric, date, uuid, uuid, text, text, metodo_pagamento, date) from anon, public;

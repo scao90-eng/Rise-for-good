@@ -107,7 +107,7 @@ export default async function OggiPage({ searchParams }: { searchParams: { ok?: 
                   return (
                     <li key={d.id}>
                       <div className="who">
-                        {p ? <Link className="row-link" href={`/studentesse/${p.id}`}><b>{p.nome}</b></Link> : <b>—</b>}
+                        {p ? <Link className="row-link" href={`/studentesse/${p.id}`}><b>{p.nome}</b></Link> : <Link className="row-link" href="/link"><b>Link di iscrizione aperto</b></Link>}
                         <small>{d.titolo} · inviato {data(d.created_at.slice(0, 10))}</small>
                       </div>
                     </li>

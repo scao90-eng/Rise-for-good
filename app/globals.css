@@ -140,6 +140,11 @@ textarea.fin { min-height: 80px; resize: vertical; }
 .check input { width: 16px; height: 16px; accent-color: var(--gold); }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 6px; }
 .hint { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+.hint.warn { color: var(--warn); }
+.scadenze { display: grid; gap: 8px; margin-top: 8px; }
+.scad-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 150px; gap: 8px; align-items: center; }
+.scad-lab { font-size: 13px; color: var(--ink-3); }
+@media (max-width: 560px) { .scad-row { grid-template-columns: 64px minmax(0, 1fr) 110px; } }
 .inline-form { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- BANNER ---------- */

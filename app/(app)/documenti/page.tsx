@@ -36,7 +36,7 @@ export default async function DocumentiPage({ searchParams }: { searchParams: { 
                 const p = d.persone as any;
                 return (
                   <tr key={d.id}>
-                    <td>{p ? <Link className="row-link" href={`/studentesse/${p.id}`}>{p.nome}</Link> : '—'}</td>
+                    <td>{p ? <Link className="row-link" href={`/studentesse/${p.id}`}>{p.nome}</Link> : <Link className="row-link" href="/link">Link aperto (dati da compilare)</Link>}</td>
                     <td>{d.titolo}</td>
                     <td><BadgeDoc stato={d.stato} /></td>
                     <td className="muted">{d.firmato_il ? `firmato ${data(d.firmato_il.slice(0, 10))}${d.firma_luogo ? ' · ' + d.firma_luogo : ''}` : `creato ${data(d.created_at.slice(0, 10))}`}</td>

@@ -22,7 +22,7 @@ function Avviso({ titolo, testo }: { titolo: string; testo: string }) {
 export default async function FirmaPage({ params }: { params: { token: string } }) {
   const admin = createAdminClient();
   if (!admin || !/^[a-f0-9]{48}$/.test(params.token)) return <Avviso titolo="Link non valido" testo="Controlla di aver copiato il link completo o chiedine uno nuovo a chi ti ha iscritto." />;
-  const { data: doc } = await admin.from('documenti').select('id, stato, dati, firmato_il').eq('token', params.token).maybeSingle();
+  const { data: doc } = await admin.from('documenti').select('id, stato, dati, firmato_il, persona_id').eq('token', params.token).maybeSingle();
   if (!doc) return <Avviso titolo="Link non valido" testo="Controlla di aver copiato il link completo o chiedine uno nuovo a chi ti ha iscritto." />;
   if (doc.stato === 'firmato') return <Avviso titolo="Documento già firmato ✓" testo="Grazie! La tua presa visione è già stata firmata e salvata. Se ti serve una copia, chiedila a chi ti ha iscritto." />;
   if (doc.stato !== 'da_firmare') return <Avviso titolo="Link non più attivo" testo="Questo link è stato sostituito da uno più recente. Chiedi quello aggiornato a chi ti ha iscritto." />;
@@ -44,7 +44,7 @@ export default async function FirmaPage({ params }: { params: { token: string } 
         {m.sottotitolo && <p className="pub-sub">{m.sottotitolo}</p>}
 
         <div className="doc-text">
-          <h3>Ciao {d.nome.split(' ')[0]} 🌿</h3>
+          <h3>Ciao{d.nome ? ` ${d.nome.split(' ')[0]}` : ''} 🌿</h3>
           <p>Leggi con calma il riepilogo e le condizioni, poi firma in fondo con il dito o con il mouse. Riceverai subito la tua copia in PDF.</p>
 
           <h3>Il tuo percorso</h3>
@@ -54,7 +54,7 @@ export default async function FirmaPage({ params }: { params: { token: string } 
             {d.durata && <><dt>Durata</dt><dd>{d.durata}</dd></>}
             {d.modalita && <><dt>Modalità</dt><dd>{d.modalita}</dd></>}
             <dt>Costo totale</dt><dd><b>{euro(d.totale)}</b></dd>
-            <dt>Pagamento</dt><dd>{metodoLabel(d.metodo)} · {nRate} {nRate === 1 ? 'rata' : 'rate'}</dd>
+            <dt>Pagamento</dt><dd>{d.metodo_testo || metodoLabel(d.metodo)} · {nRate} {nRate === 1 ? 'rata' : 'rate'}</dd>
           </dl>
           <table className="tbl" style={{ marginTop: 12 }}>
             <thead><tr><th>Voce</th><th>Scadenza</th><th className="num">Importo</th></tr></thead>
@@ -76,7 +76,7 @@ export default async function FirmaPage({ params }: { params: { token: string } 
           </div>
         </div>
 
-        <FirmaForm token={params.token} nome={d.nome} />
+        <FirmaForm token={params.token} nome={d.nome} aperto={Boolean(d.aperto && !doc.persona_id)} />
       </div>
     </main>
   );

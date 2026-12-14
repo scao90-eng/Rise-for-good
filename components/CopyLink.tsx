@@ -3,9 +3,9 @@
 import { useState } from 'react';
 
 // Link di firma da copiare o aprire direttamente in WhatsApp con un messaggio pronto.
-export default function CopyLink({ url, telefono, nome }: { url: string; telefono?: string | null; nome?: string }) {
+export default function CopyLink({ url, telefono, nome, cosa = 'la presa visione' }: { url: string; telefono?: string | null; nome?: string; cosa?: string }) {
   const [copied, setCopied] = useState(false);
-  const testo = `Ciao${nome ? ' ' + nome.split(' ')[0] : ''}! Ecco il link per leggere e firmare la presa visione della formazione LUCE: ${url}`;
+  const testo = `Ciao${nome ? ' ' + nome.split(' ')[0] : ''}! Ecco il link per leggere e firmare ${cosa}: ${url}`;
   const wa = `https://wa.me/${(telefono ?? '').replace(/[^\d]/g, '')}?text=${encodeURIComponent(testo)}`;
   return (
     <div className="copy">

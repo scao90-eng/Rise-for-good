@@ -18,6 +18,7 @@ export default function Sidebar({ nome, ruolo, isAdmin, scadute, daFirmare }: { 
       { href: '/oggi', label: 'Oggi', ico: '☀', admin: true },
       { href: '/studentesse', label: 'Iscritti', ico: '❀' },
       { href: '/pagamenti', label: 'Pagamenti', ico: '◷', admin: true, cnt: scadute },
+      { href: '/link', label: 'Link di iscrizione', ico: '⟡' },
       { href: '/documenti', label: 'Documenti e firme', ico: '✎', cnt: daFirmare },
     ] },
     { sec: 'Amministrazione', items: [

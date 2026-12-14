@@ -24,6 +24,11 @@ export type DatiPresaVisione = {
   logo?: boolean;
   riservatezza?: string[];
   condizioni?: { titolo: string; testo: string }[];
+  // Testo libero del metodo (es. "Acconto con Bonifico + rate con Klarna").
+  metodo_testo?: string;
+  // Link aperto: i dati personali li inserisce la persona al momento della firma;
+  // persona, iscrizione e rate nascono dalla firma.
+  aperto?: { percorso_id: string };
 };
 
 export type ModelloDocumento = {
@@ -114,7 +119,7 @@ export async function generaPresaVisione(d: DatiPresaVisione, firma?: FirmaPresa
   if (d.durata) s.testo(`Durata: ${d.durata}`);
   s.testo(`Costo Totale del Corso: ${euro(d.totale)}`);
   const nRate = d.rate.filter((r) => r.numero > 0).length;
-  s.testo(`Metodo di Pagamento: ${metodoLabel(d.metodo)} - Numero rate: ${nRate}`);
+  s.testo(`Metodo di Pagamento: ${d.metodo_testo || metodoLabel(d.metodo)} - Numero rate: ${nRate}`);
   if (d.rate.length) {
     s.testo('Scadenze dei pagamenti:', { bold: true, gap: 2 });
     for (const r of d.rate) {

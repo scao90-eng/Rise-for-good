@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { firmaDocumento, type EsitoFirma } from '@/lib/actions/documenti';
 
-export default function FirmaForm({ token, nome }: { token: string; nome: string }) {
+export default function FirmaForm({ token, nome: nomeIniziale, aperto = false }: { token: string; nome: string; aperto?: boolean }) {
+  // Link aperto: nome, email e telefono li inserisce la persona.
+  const [nome, setNome] = useState(nomeIniziale);
+  const [email, setEmail] = useState('');
+  const [telefono, setTelefono] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [firma, setFirma] = useState('');
@@ -76,9 +80,18 @@ export default function FirmaForm({ token, nome }: { token: string; nome: string
       style={{ marginTop: 8 }}
       onSubmit={(e) => {
         e.preventDefault();
-        start(async () => setEsito(await firmaDocumento({ token, firma, luogo, codiceFiscale: cf, residenza, accetto })));
+        start(async () => setEsito(await firmaDocumento({ token, firma, luogo, codiceFiscale: cf, residenza, accetto, ...(aperto ? { nome, email, telefono } : {}) })));
       }}
     >
+      {aperto && <>
+        <h3 style={{ margin: '4px 0 2px' }}>I tuoi dati</h3>
+        <div className="frow">
+          <div><label className="fld" htmlFor="nome">Nome e cognome *</label><input id="nome" className="fin" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="name" /></div>
+          <div><label className="fld" htmlFor="email">Email *</label><input id="email" type="email" className="fin" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></div>
+        </div>
+        <label className="fld" htmlFor="tel">Telefono</label>
+        <input id="tel" type="tel" className="fin" value={telefono} onChange={(e) => setTelefono(e.target.value)} autoComplete="tel" />
+      </>}
       <div className="frow">
         <div><label className="fld" htmlFor="cf">Codice fiscale (o documento d&apos;identità)</label><input id="cf" className="fin" value={cf} onChange={(e) => setCf(e.target.value)} /></div>
         <div><label className="fld" htmlFor="luogo">Luogo di firma *</label><input id="luogo" className="fin" value={luogo} onChange={(e) => setLuogo(e.target.value)} required placeholder="Es. Milano" /></div>
@@ -93,7 +106,7 @@ export default function FirmaForm({ token, nome }: { token: string; nome: string
       </div>
       <label className="check"><input type="checkbox" checked={accetto} onChange={(e) => setAccetto(e.target.checked)} /> Ho letto e accetto le condizioni e il piano di pagamento</label>
       {esito && !esito.ok && <div className="banner err" role="alert" style={{ marginTop: 12 }}>{esito.error}</div>}
-      <button className="btn pri" type="submit" style={{ width: '100%', marginTop: 16, padding: '12px 16px' }} disabled={pending || !firma || !accetto || !luogo.trim()}>
+      <button className="btn pri" type="submit" style={{ width: '100%', marginTop: 16, padding: '12px 16px' }} disabled={pending || !firma || !accetto || !luogo.trim() || (aperto && (!nome.trim() || !email.trim()))}>
         {pending ? 'Salvo il documento…' : 'Firma e conferma'}
       </button>
     </form>

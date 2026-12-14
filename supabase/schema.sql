@@ -439,6 +439,10 @@ create policy movimenti_adm on movimenti for all to authenticated using (is_admi
 create policy doc_adm on documenti for all to authenticated using (is_admin()) with check (is_admin());
 create policy doc_tutor_sel on documenti for select to authenticated using (is_staff() and creato_da = auth.uid());
 create policy doc_tutor_ins on documenti for insert to authenticated with check (is_staff() and creato_da = auth.uid());
+-- il collaboratore può annullare i propri link non ancora firmati
+create policy doc_tutor_upd on documenti for update to authenticated
+  using (is_staff() and creato_da = auth.uid() and stato = 'da_firmare')
+  with check (is_staff() and creato_da = auth.uid() and stato in ('da_firmare', 'annullato'));
 
 -- I progetti Supabase recenti non danno più accesso automatico alle tabelle:
 -- i permessi vanno concessi esplicitamente. Le regole RLS sopra restano il filtro.

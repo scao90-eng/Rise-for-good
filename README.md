@@ -29,14 +29,6 @@ Stack: Next.js 14 · Supabase (Postgres, Auth, Storage, RLS) · pdf-lib · Claud
 
 Le fatture partono dalla data "Fatturiamo dal" (default 1/1/2027). I pagamenti precedenti si registrano ma non generano fattura della società, perché li fatturava Marta.
 
-## Importare i dati dal vecchio Luce Dance Hub
-
-```bash
-OLD_SUPABASE_URL=... OLD_SERVICE_KEY=... NEW_SUPABASE_URL=... NEW_SERVICE_KEY=... PERCORSO_ID=... npm run import:legacy
-```
-
-Prima gira in prova e mostra cosa farebbe. Aggiungi `-- --scrivi` per importare davvero. Importa studentesse e rate (anche gli accordi personalizzati) e salta i nomi già presenti. Le vecchie fatture di Marta restano nell'archivio del vecchio strumento.
-
 ## Sviluppo
 
 ```bash

@@ -11,6 +11,8 @@ Un unico strumento per **RISE FOR GOOD S.L.** che sostituisce i due vecchi tool 
 - **Assistente Claude**: domande sui numeri ("chi è in ritardo?", "quanto incassiamo a febbraio?").
 - **Ruoli**: *admin* (tutto) e *tutor* (vede solo le sue studentesse e i suoi documenti).
 
+Online: https://rise-for-good-cyan.vercel.app
+
 Stack: Next.js 14 · Supabase (Postgres, Auth, Storage, RLS) · pdf-lib · Claude API. Deploy su Vercel.
 
 ## Messa in funzione (una volta sola)
@@ -21,7 +23,7 @@ Stack: Next.js 14 · Supabase (Postgres, Auth, Storage, RLS) · pdf-lib · Claud
 4. **Vercel**: importa il repository e imposta le variabili di `.env.example`:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API);
    - `ANTHROPIC_API_KEY` (console.anthropic.com), per l'assistente;
-   - `NEXT_PUBLIC_APP_URL`: l'indirizzo pubblico (es. `https://gestionale.luce...`), usato nei link di firma.
+   - `NEXT_PUBLIC_APP_URL`: l'indirizzo pubblico (oggi `https://rise-for-good-cyan.vercel.app`), usato nei link di firma.
 5. **Nel gestionale**:
    - *Società e team*: controlla i dati, inserisci il **NIF** appena assegnato e l'IBAN, e invita le tutor;
    - *Percorsi*: crea il primo percorso (es. "LUCE · Marzo 2027").

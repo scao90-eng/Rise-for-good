@@ -37,6 +37,7 @@ export default async function FatturePage({ searchParams }: { searchParams: { an
         <Link className="btn sm" href={link({ anno: anno - 1 })}>‹ {anno - 1}</Link>
         <b>{anno}</b>
         {anno < annoCorrente && <Link className="btn sm" href={link({ anno: anno + 1 })}>{anno + 1} ›</Link>}
+        <Link className="btn sm" href={`/conti?anno=${anno}#commercialista`}>⤓ Per il commercialista</Link>
       </PageHeader>
       <div className="wrap">
         <Flash searchParams={searchParams} />

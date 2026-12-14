@@ -212,3 +212,8 @@ details.more[open] summary { margin-bottom: 8px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--ink-2); }
 .chip:hover { border-color: var(--gold); color: var(--gold-ink); }
+
+/* Conto economico: export per il commercialista e allegati delle spese */
+.periodi { display: flex; flex-wrap: wrap; gap: 8px; }
+form.allega { margin: 0; }
+form.allega label { cursor: pointer; white-space: nowrap; }

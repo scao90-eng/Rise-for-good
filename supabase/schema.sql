@@ -325,6 +325,11 @@ update fatture f set attivita_id = pc.attivita_id
   from rate r join iscrizioni i on i.id = r.iscrizione_id join percorsi pc on pc.id = i.percorso_id
   where f.rata_id = r.id and f.attivita_id is null;
 alter table movimenti add column if not exists attivita_id uuid references attivita(id);
+-- Spese: fornitore, numero della fattura ricevuta e file allegato (PDF o foto)
+alter table movimenti add column if not exists fornitore text;
+alter table movimenti add column if not exists numero_documento text;
+alter table movimenti add column if not exists allegato_path text;
+alter table movimenti add column if not exists allegato_nome text;
 
 -- Su quali attività lavora ogni collaboratore (uno, entrambe, …)
 create table if not exists collaboratori_attivita (

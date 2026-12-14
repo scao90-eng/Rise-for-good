@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/session';
 import { euro, data, oggi, METODI, commissione, nomeMese } from '@/lib/format';
 import { CATEGORIE_SPESA, CATEGORIE_ENTRATA, categoriaLabel } from '@/lib/categorie';
 import { aggiungiMovimento, eliminaMovimento } from '@/lib/actions/conti';
+import AllegaFile from '@/components/AllegaFile';
 
 export const metadata = { title: 'Conto economico' };
 
@@ -49,6 +50,11 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
   const entrate = rateIncassate + altreEntrate;
   const margine = entrate - spese - commissioni;
   const max = Math.max(1, ...mesi.map((m) => Math.max(m.entrate, m.uscite)));
+  const speseSenzaFile = (mov ?? []).filter((m) => m.tipo === 'spesa' && !m.allegato_path).length;
+  const periodi = [
+    ...[1, 2, 3, 4].map((t) => ({ nome: `${t}º trimestre`, da: `${anno}-${String(t * 3 - 2).padStart(2, '0')}-01`, a: t === 4 ? `${anno + 1}-01-01` : `${anno}-${String(t * 3 + 1).padStart(2, '0')}-01`, file: `${anno}_T${t}` })),
+    { nome: `Tutto il ${anno}`, da: `${anno}-01-01`, a: `${anno + 1}-01-01`, file: String(anno) },
+  ];
 
   return (
     <>
@@ -114,6 +120,22 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
           </section>
         </div>
 
+        <section id="commercialista" className="card" style={{ marginTop: 18 }}>
+          <div className="card-h"><h2>Per il commercialista</h2></div>
+          <div className="card-b">
+            <p className="muted" style={{ margin: '0 0 12px' }}>
+              Scarica un file .zip con tutte le <b>fatture emesse</b> in PDF, le <b>fatture delle spese</b> che hai caricato
+              e gli elenchi in Excel (CSV) da mandare alla gestoría.
+            </p>
+            <div className="periodi">
+              {periodi.map((p) => (
+                <a key={p.file} className="btn sm" href={`/api/commercialista?da=${p.da}&a=${p.a}&nome=${p.file}`} download>⤓ {p.nome}</a>
+              ))}
+            </div>
+            {speseSenzaFile > 0 && <p className="hint warn" style={{ marginTop: 10 }}>{speseSenzaFile} {speseSenzaFile === 1 ? 'spesa' : 'spese'} del {anno} senza fattura allegata: puoi aggiungerla dall&apos;elenco qui sotto con «+ Allega».</p>}
+          </div>
+        </section>
+
         <section className="card" style={{ marginTop: 18 }}>
           <div className="card-h"><h2>Registra un movimento</h2></div>
           <form className="card-b" action={aggiungiMovimento}>
@@ -141,7 +163,11 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
                   <option value="">Generale (tutta la società)</option>
                   {(attivita ?? []).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
                 </select></div>
+              <div><label className="fld" htmlFor="fornitore">Fornitore</label><input id="fornitore" name="fornitore" className="fin" placeholder="Es. Meta Platforms, Gestoría…" /></div>
+              <div><label className="fld" htmlFor="numero_documento">N. fattura del fornitore</label><input id="numero_documento" name="numero_documento" className="fin" /></div>
             </div>
+            <label className="fld" htmlFor="allegato">Fattura della spesa (PDF o foto, max 4 MB)</label>
+            <input id="allegato" name="allegato" type="file" className="fin" accept="application/pdf,image/*" />
             <div style={{ marginTop: 14 }}><SubmitButton pendingText="Salvo…">Registra</SubmitButton></div>
           </form>
         </section>
@@ -149,7 +175,7 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
         <div className="sec-label">Movimenti {anno}</div>
         <div className="card tbl-scroll">
           <table className="tbl">
-            <thead><tr><th>Data</th><th>Tipo</th><th>Attività</th><th>Categoria</th><th>Descrizione</th><th className="num">Importo</th><th /></tr></thead>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Attività</th><th>Categoria</th><th>Descrizione</th><th className="num">Importo</th><th>Fattura</th><th /></tr></thead>
             <tbody>
               {(mov ?? []).map((m) => (
                 <tr key={m.id}>
@@ -157,12 +183,15 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
                   <td><span className={`badge ${m.tipo === 'entrata' ? 'good' : m.tipo === 'spesa' ? 'muted' : 'gold'}`}>{m.tipo === 'entrata' ? 'Entrata' : m.tipo === 'spesa' ? 'Spesa' : 'Dividendo'}</span></td>
                   <td className="muted">{m.attivita_id ? nomeAttivita.get(m.attivita_id) : 'Generale'}</td>
                   <td className="muted">{categoriaLabel(m.tipo, m.categoria)}</td>
-                  <td>{m.descrizione}</td>
+                  <td>{m.descrizione}{(m.fornitore || m.numero_documento) && <div className="muted" style={{ fontSize: 12 }}>{[m.fornitore, m.numero_documento && `n. ${m.numero_documento}`].filter(Boolean).join(' · ')}</div>}</td>
                   <td className="num">{m.tipo === 'entrata' ? '+' : '−'}{euro(m.importo)}</td>
+                  <td>{m.allegato_path
+                    ? <a className="btn sm ghost" href={`/api/spese/${m.id}`} target="_blank" rel="noreferrer" title={m.allegato_nome ?? ''}>📎 Apri</a>
+                    : m.tipo === 'spesa' ? <AllegaFile id={m.id} anno={anno} /> : <span className="muted">—</span>}</td>
                   <td><form action={eliminaMovimento}><input type="hidden" name="id" value={m.id} /><button className="btn sm ghost" type="submit" aria-label="Elimina movimento">✕</button></form></td>
                 </tr>
               ))}
-              {!mov?.length && <tr><td colSpan={7} className="empty">Nessun movimento registrato nel {anno}. Le rate pagate sono già contate nelle entrate.</td></tr>}
+              {!mov?.length && <tr><td colSpan={8} className="empty">Nessun movimento registrato nel {anno}. Le rate pagate sono già contate nelle entrate.</td></tr>}
             </tbody>
           </table>
         </div>

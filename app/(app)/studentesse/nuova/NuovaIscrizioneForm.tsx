@@ -6,7 +6,7 @@ import { creaIscrizione } from '@/lib/actions/studentesse';
 import { generaPiano, etichettaRata } from '@/lib/rate';
 import { METODI, euro, parseImporto, addMesi } from '@/lib/format';
 
-type Percorso = { id: string; nome: string; edizione: string; prezzo_listino: number | null };
+type Percorso = { id: string; nome: string; edizione: string; prezzo_listino: number | null; attivita: string };
 type Persona = { id: string; nome: string; email: string | null };
 type RigaPiano = { numero: number; importo: number; scadenza: string };
 
@@ -43,7 +43,7 @@ export default function NuovaIscrizioneForm({ percorsi, persone, personaIniziale
   return (
     <form action={creaIscrizione} className="grid" style={{ gap: 18 }}>
       <section className="card">
-        <div className="card-h"><h2>1 · Studentessa</h2><div className="sp" />
+        <div className="card-h"><h2>1 · Persona</h2><div className="sp" />
           <div className="tabs" style={{ margin: 0 }}>
             <button type="button" className={`tab${!esistente ? ' on' : ''}`} onClick={() => { setEsistente(false); setPersonaId(''); }}>Nuova</button>
             <button type="button" className={`tab${esistente ? ' on' : ''}`} onClick={() => setEsistente(true)}>Già in archivio</button>
@@ -95,7 +95,11 @@ export default function NuovaIscrizioneForm({ percorsi, persone, personaIniziale
               <label className="fld" htmlFor="percorso_id">Percorso *</label>
               <select id="percorso_id" name="percorso_id" className="fin" value={percorsoId} required
                 onChange={(e) => { setPercorsoId(e.target.value); const p = percorsi.find((x) => x.id === e.target.value); if (p?.prezzo_listino) { setTotale(String(p.prezzo_listino)); setManuale(null); } }}>
-                {percorsi.map((p) => <option key={p.id} value={p.id}>{p.nome}{p.edizione ? ` · ${p.edizione}` : ''}</option>)}
+                {Array.from(new Set(percorsi.map((p) => p.attivita))).map((a) => (
+                  <optgroup key={a} label={a}>
+                    {percorsi.filter((p) => p.attivita === a).map((p) => <option key={p.id} value={p.id}>{p.nome}{p.edizione ? ` · ${p.edizione}` : ''}</option>)}
+                  </optgroup>
+                ))}
               </select>
             </div>
             <div><label className="fld" htmlFor="totale">Totale concordato (€) *</label><input id="totale" name="totale" className="fin" inputMode="decimal" value={totale} onChange={(e) => { setTotale(e.target.value); setManuale(null); }} required /></div>
@@ -141,7 +145,7 @@ export default function NuovaIscrizioneForm({ percorsi, persone, personaIniziale
         <textarea id="note_iscrizione" name="note_iscrizione" className="fin" placeholder="Es. sconto concordato, accordi particolari…" />
         <div className="btns" style={{ marginTop: 16 }}>
           <SubmitButton pendingText="Creo iscrizione e link…">Crea iscrizione e link di firma</SubmitButton>
-          <span className="hint" style={{ margin: 0 }}>La studentessa riceverà la presa visione con queste condizioni da firmare online.</span>
+          <span className="hint" style={{ margin: 0 }}>La persona riceverà la presa visione con queste condizioni da firmare online.</span>
         </div>
       </div></section>
     </form>

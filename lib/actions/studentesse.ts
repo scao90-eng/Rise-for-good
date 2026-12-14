@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireSession, fail, done } from '@/lib/session';
 import { generaPiano } from '@/lib/rate';
 import { parseImporto, oggi } from '@/lib/format';
-import type { DatiPresaVisione } from '@/lib/pdf/presaVisione';
+import { datiDocumento } from '@/lib/documenti';
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const opt = (f: FormData, k: string) => str(f, k) || null;
@@ -25,7 +25,7 @@ export async function creaIscrizione(formData: FormData) {
   const primaScadenza = str(formData, 'prima_scadenza');
   const pianoManuale = str(formData, 'piano_json');
 
-  if (!personaId && (!nome || !email)) fail(back, 'Nome ed email della studentessa sono obbligatori.');
+  if (!personaId && (!nome || !email)) fail(back, 'Nome ed email sono obbligatori.');
   if (!percorsoId) fail(back, 'Scegli il percorso.');
   if (!(totale > 0)) fail(back, 'Inserisci il totale del percorso.');
 
@@ -48,37 +48,36 @@ export async function creaIscrizione(formData: FormData) {
       nome, email, telefono: opt(formData, 'telefono'), codice_fiscale: opt(formData, 'codice_fiscale'),
       indirizzo: opt(formData, 'indirizzo'), note: opt(formData, 'note'),
     }).select('id').single();
-    if (error || !p) return fail(back, 'Non riesco a salvare la studentessa.');
+    if (error || !p) return fail(back, 'Non riesco a salvare la persona.');
     personaId = p.id;
   }
 
-  const { data: persona } = await supabase.from('persone').select('*').eq('id', personaId).single();
-  const { data: percorso } = await supabase.from('percorsi').select('*').eq('id', percorsoId).single();
-  const { data: societa } = await supabase.from('societa').select('intestazione_documenti').eq('id', 1).single();
-  if (!persona || !percorso) return fail(back, 'Studentessa o percorso non trovati.');
+  const { data: percorso } = await supabase.from('percorsi').select('id, attivita(firma_richiesta)').eq('id', percorsoId).single();
+  if (!percorso) return fail(back, 'Percorso non trovato.');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const conFirma = Boolean((percorso.attivita as any)?.firma_richiesta);
 
   const { data: iscr, error: e1 } = await supabase.from('iscrizioni').insert({
     persona_id: personaId, percorso_id: percorsoId, tutor_id: user.id, totale, metodo,
-    stato: 'da_firmare', note: opt(formData, 'note_iscrizione'),
+    stato: conFirma ? 'da_firmare' : 'attiva', note: opt(formData, 'note_iscrizione'),
   }).select('id').single();
   if (e1 || !iscr) return fail(back, 'Non riesco a creare l\'iscrizione.');
 
   const { error: e2 } = await supabase.from('rate').insert(piano.map((r) => ({ ...r, iscrizione_id: iscr.id })));
   if (e2) return fail(back, 'Non riesco a salvare il piano rate.');
 
-  const dati: DatiPresaVisione = {
-    nome: persona.nome, email: persona.email ?? '', telefono: persona.telefono,
-    percorso: percorso.nome, edizione: percorso.edizione, durata: percorso.durata, modalita: percorso.modalita,
-    totale, metodo, rate: piano.map((r) => ({ numero: r.numero, importo: r.importo, scadenza: r.scadenza })),
-    intestazione: societa?.intestazione_documenti ?? '',
-  };
-  const { error: e3 } = await supabase.from('documenti').insert({
-    tipo: 'presa_visione', titolo: `Presa visione — ${percorso.nome}${percorso.edizione ? ' ' + percorso.edizione : ''}`,
-    persona_id: personaId, iscrizione_id: iscr.id, dati,
-  });
-  if (e3) return fail(back, 'Iscrizione creata, ma non riesco a creare il link di firma.');
-
   revalidatePath('/', 'layout');
+  if (!conFirma) done(`/studentesse/${personaId}`, 'Iscrizione creata.');
+
+  const doc = await datiDocumento(supabase, iscr.id);
+  if (!doc) {
+    done(`/studentesse/${personaId}`, 'Iscrizione creata. Il link di firma partirà quando l\'attività avrà il testo delle condizioni (Attività e percorsi).');
+    return;
+  }
+  const { error: e3 } = await supabase.from('documenti').insert({
+    tipo: 'presa_visione', titolo: doc.titolo, persona_id: personaId, iscrizione_id: iscr.id, dati: doc.dati,
+  });
+  if (e3) return fail(`/studentesse/${personaId}`, 'Iscrizione creata, ma non riesco a creare il link di firma.');
   done(`/studentesse/${personaId}`, 'Iscrizione creata: copia il link e mandalo su WhatsApp per la firma.');
 }
 

@@ -7,7 +7,7 @@ import { euro, oggi } from '@/lib/format';
 import { riepilogo } from '@/lib/rate';
 import { percorsoLabel } from '@/lib/queries';
 
-export const metadata = { title: 'Studentesse' };
+export const metadata = { title: 'Iscritti' };
 
 type Riga = {
   id: string; nome: string; email: string | null; telefono: string | null;
@@ -33,7 +33,7 @@ export default async function StudentessePage({ searchParams }: { searchParams: 
   }
   const [{ data }, { data: percorsi }] = await Promise.all([
     query.limit(500),
-    supabase.from('percorsi').select('id, nome, edizione').order('data_inizio', { ascending: false, nullsFirst: false }),
+    supabase.from('percorsi').select('id, nome, edizione, attivita(nome, ordine)').order('data_inizio', { ascending: false, nullsFirst: false }),
   ]);
   const today = oggi();
 
@@ -56,7 +56,7 @@ export default async function StudentessePage({ searchParams }: { searchParams: 
   const href = (nf: string) => `/studentesse?f=${nf}${q ? `&q=${encodeURIComponent(q)}` : ''}${percorsoId ? `&p=${percorsoId}` : ''}`;
   return (
     <>
-      <PageHeader title="Studentesse" sub={`${righe.length} ${righe.length === 1 ? 'persona' : 'persone'}${q ? ` per "${q}"` : ''}`}>
+      <PageHeader title="Iscritti" sub={`${righe.length} ${righe.length === 1 ? 'persona' : 'persone'}${q ? ` per "${q}"` : ''}`}>
         <Link className="btn pri" href="/studentesse/nuova">+ Nuova iscrizione</Link>
       </PageHeader>
       <div className="wrap">
@@ -70,14 +70,18 @@ export default async function StudentessePage({ searchParams }: { searchParams: 
             <input className="fin sm" name="q" defaultValue={q} placeholder="Nome, email, telefono" aria-label="Cerca" />
             <select className="fin sm" name="p" defaultValue={percorsoId} aria-label="Percorso">
               <option value="">Tutti i percorsi</option>
-              {(percorsi ?? []).map((p) => <option key={p.id} value={p.id}>{percorsoLabel(p)}</option>)}
+              {Array.from(new Set((percorsi ?? []).map((p) => (p.attivita as unknown as { nome: string } | null)?.nome ?? ''))).map((a) => (
+                <optgroup key={a} label={a}>
+                  {(percorsi ?? []).filter((p) => ((p.attivita as unknown as { nome: string } | null)?.nome ?? '') === a).map((p) => <option key={p.id} value={p.id}>{percorsoLabel(p)}</option>)}
+                </optgroup>
+              ))}
             </select>
             <button className="btn sm" type="submit">Filtra</button>
           </form>
         </div>
         <div className="card tbl-scroll">
           <table className="tbl">
-            <thead><tr><th>Studentessa</th><th>Percorso</th><th>Stato</th>{isAdmin && <><th className="num">Pagato</th><th className="num">Residuo</th></>}<th style={{ width: 160 }}>Avanzamento</th></tr></thead>
+            <thead><tr><th>Persona</th><th>Percorso</th><th>Stato</th>{isAdmin && <><th className="num">Pagato</th><th className="num">Residuo</th></>}<th style={{ width: 160 }}>Avanzamento</th></tr></thead>
             <tbody>
               {righe.map((p) => {
                 const perc = p.r.totale ? Math.round((p.r.pagato / p.r.totale) * 100) : 0;
@@ -101,7 +105,7 @@ export default async function StudentessePage({ searchParams }: { searchParams: 
                   </tr>
                 );
               })}
-              {!righe.length && <tr><td colSpan={6} className="empty">Nessuna studentessa trovata.</td></tr>}
+              {!righe.length && <tr><td colSpan={6} className="empty">Nessuna persona trovata.</td></tr>}
             </tbody>
           </table>
         </div>

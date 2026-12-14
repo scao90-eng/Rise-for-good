@@ -1,9 +1,9 @@
 export const CATEGORIE_SPESA: Record<string, string> = {
-  gestoria: 'Gestoría / commercialista', ads: 'ADS / Marketing', tutor: 'Tutor e consulenze',
+  gestoria: 'Gestoría / commercialista', ads: 'ADS / Marketing', tutor: 'Collaboratori e consulenze',
   formazione: 'Formazione', software: 'Software e strumenti', tasse: 'Tasse e imposte', banca: 'Banca e commissioni', altro: 'Altro',
 };
 export const CATEGORIE_ENTRATA: Record<string, string> = {
-  individuali: 'Sessioni individuali', manuali: 'Manuali', infoprodotti: 'Infoprodotti', altro: 'Altre entrate',
+  direzione: 'Parcelle direzione commerciale', individuali: 'Sessioni individuali', manuali: 'Manuali', infoprodotti: 'Infoprodotti', altro: 'Altre entrate',
 };
 export const CATEGORIE_DIVIDENDO: Record<string, string> = { dividendo: 'Dividendi soci' };
 

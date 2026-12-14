@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { requireSession, fail, done } from '@/lib/session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generaPresaVisione, type DatiPresaVisione } from '@/lib/pdf/presaVisione';
+import { datiDocumento } from '@/lib/documenti';
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 
@@ -14,25 +15,12 @@ export async function rigeneraPresaVisione(formData: FormData) {
   const iscrizioneId = str(formData, 'iscrizione_id');
   const personaId = str(formData, 'persona_id');
   const back = `/studentesse/${personaId}`;
-  const { data: i } = await supabase.from('iscrizioni')
-    .select('id, totale, metodo, persone(*), percorsi(*), rate(numero, importo, scadenza)')
-    .eq('id', iscrizioneId).single();
-  const { data: soc } = await supabase.from('societa').select('intestazione_documenti').eq('id', 1).single();
-  if (!i) return fail(back, 'Iscrizione non trovata.');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const p = i.persone as any, c = i.percorsi as any;
-  const rate = ((i.rate ?? []) as { numero: number; importo: number; scadenza: string | null }[]).sort((a, b) => a.numero - b.numero);
-  const dati: DatiPresaVisione = {
-    nome: p.nome, email: p.email ?? '', telefono: p.telefono, percorso: c?.nome ?? '', edizione: c?.edizione ?? '',
-    durata: c?.durata ?? '', modalita: c?.modalita ?? '', totale: Number(i.totale), metodo: i.metodo,
-    rate: rate.map((r) => ({ numero: r.numero, importo: Number(r.importo), scadenza: r.scadenza })),
-    intestazione: soc?.intestazione_documenti ?? '',
-  };
+  const doc = await datiDocumento(supabase, iscrizioneId);
+  if (!doc) return fail(back, 'Questa attività non prevede firma, oppure manca il testo delle condizioni (Attività e percorsi).');
   await supabase.from('documenti').update({ stato: 'annullato' })
     .eq('iscrizione_id', iscrizioneId).eq('tipo', 'presa_visione').eq('stato', 'da_firmare');
   const { error } = await supabase.from('documenti').insert({
-    tipo: 'presa_visione', titolo: `Presa visione — ${c?.nome ?? ''}${c?.edizione ? ' ' + c.edizione : ''}`,
-    persona_id: p.id, iscrizione_id: iscrizioneId, dati,
+    tipo: 'presa_visione', titolo: doc.titolo, persona_id: doc.personaId, iscrizione_id: iscrizioneId, dati: doc.dati,
   });
   if (error) return fail(back, 'Non riesco a creare il nuovo link.');
   revalidatePath('/', 'layout');

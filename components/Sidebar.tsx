@@ -16,7 +16,7 @@ export default function Sidebar({ nome, ruolo, isAdmin, scadute, daFirmare }: { 
   const nav: { sec: string; items: Item[] }[] = [
     { sec: 'Ogni giorno', items: [
       { href: '/oggi', label: 'Oggi', ico: '☀', admin: true },
-      { href: '/studentesse', label: 'Studentesse', ico: '❀' },
+      { href: '/studentesse', label: 'Iscritti', ico: '❀' },
       { href: '/pagamenti', label: 'Pagamenti', ico: '◷', admin: true, cnt: scadute },
       { href: '/documenti', label: 'Documenti e firme', ico: '✎', cnt: daFirmare },
     ] },
@@ -26,7 +26,7 @@ export default function Sidebar({ nome, ruolo, isAdmin, scadute, daFirmare }: { 
       { href: '/assistente', label: 'Assistente Claude', ico: '✦', admin: true },
     ] },
     { sec: 'Configurazione', items: [
-      { href: '/percorsi', label: 'Percorsi', ico: '◈', admin: true },
+      { href: '/percorsi', label: 'Attività e percorsi', ico: '◈', admin: true },
       { href: '/impostazioni', label: 'Società e team', ico: '⚙', admin: true },
     ] },
   ];
@@ -35,12 +35,11 @@ export default function Sidebar({ nome, ruolo, isAdmin, scadute, daFirmare }: { 
   return (
     <aside className="side">
       <div className="side-brand">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/luce-logo.jpg" alt="LUCE" />
-        <small>Gestionale</small>
+        <span className="side-word">Rise for Good</span>
+        <small>LUCE · Bootcamp · Gestionale</small>
       </div>
       <form className="side-search" action="/studentesse" role="search">
-        <input name="q" type="search" placeholder="Cerca studentessa…" aria-label="Cerca studentessa" />
+        <input name="q" type="search" placeholder="Cerca persona…" aria-label="Cerca persona" />
       </form>
       <nav aria-label="Navigazione principale">
         {nav.map((g) => {
@@ -61,7 +60,7 @@ export default function Sidebar({ nome, ruolo, isAdmin, scadute, daFirmare }: { 
       </nav>
       <div className="side-foot">
         <div className="avatar">{initials}</div>
-        <div className="side-foot-id"><b>{nome}</b><small>{ruolo === 'admin' ? 'Amministrazione' : 'Tutor'}</small></div>
+        <div className="side-foot-id"><b>{nome}</b><small>{ruolo === 'admin' ? 'Amministrazione' : 'Collaboratore'}</small></div>
         <form action={signOut}><button className="side-out" type="submit">Esci</button></form>
       </div>
     </aside>

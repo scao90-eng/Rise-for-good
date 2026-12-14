@@ -16,7 +16,54 @@ export type DatiPresaVisione = {
   metodo: string;
   rate: { numero: number; importo: number; scadenza: string | null }[];
   intestazione: string;
+  // Dall'introduzione delle attività (LUCE, Bootcamp…): modello del documento congelato.
+  // Se mancano, è un documento LUCE creato prima e si usano i testi LUCE.
+  attivita?: string;
+  titolo?: string;
+  sottotitolo?: string;
+  logo?: boolean;
+  riservatezza?: string[];
+  condizioni?: { titolo: string; testo: string }[];
 };
+
+export type ModelloDocumento = {
+  titolo: string;
+  sottotitolo: string;
+  logo: boolean;
+  riservatezza: string[];
+  condizioni: { titolo: string; testo: string }[];
+};
+
+// Modello effettivo di un documento: quello congelato, oppure i testi LUCE storici.
+export function modelloDi(d: DatiPresaVisione): ModelloDocumento {
+  if (d.condizioni) {
+    return {
+      titolo: d.titolo || TITOLO_PRESA_VISIONE,
+      sottotitolo: d.sottotitolo ?? '',
+      logo: Boolean(d.logo),
+      riservatezza: d.riservatezza ?? [],
+      condizioni: d.condizioni,
+    };
+  }
+  return {
+    titolo: TITOLO_PRESA_VISIONE,
+    sottotitolo: `Marta Schiabel - ${d.intestazione}`,
+    logo: true,
+    riservatezza: RISERVATEZZA,
+    condizioni: CLAUSOLE_LUCE.map(([titolo, testo]) => ({ titolo, testo })),
+  };
+}
+
+// Testo libero incollato nelle impostazioni dell'attività → paragrafi.
+// Un paragrafo che inizia con "# " diventa un titoletto in grassetto.
+export function condizioniDaTesto(testo: string): { titolo: string; testo: string }[] {
+  return testo
+    .replace(/\r/g, '')
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => (p.startsWith('# ') ? { titolo: p.slice(2).trim(), testo: '' } : { titolo: '', testo: p.replace(/\n/g, ' ') }));
+}
 
 export type FirmaPresaVisione = {
   firmaDataUrl: string;
@@ -45,12 +92,14 @@ export const CONFERMA =
   'Con la firma di questo documento, confermo di aver preso visione delle informazioni relative al corso, di accettare le condizioni sopra elencate e di riconoscere il pagamento effettuato.';
 
 export async function generaPresaVisione(d: DatiPresaVisione, firma?: FirmaPresaVisione): Promise<Uint8Array> {
+  const m = modelloDi(d);
   const s = await Scrittore.crea();
-  await s.logo(130);
-  s.testo(TITOLO_PRESA_VISIONE, { size: 16, bold: true, gap: 4 });
-  s.testo(`Marta Schiabel - ${d.intestazione}`, { size: 10, italic: true, gap: 16 });
+  if (m.logo) await s.logo(130);
+  s.testo(m.titolo.toUpperCase(), { size: 16, bold: true, gap: 4 });
+  if (m.sottotitolo) s.testo(m.sottotitolo, { size: 10, italic: true, gap: 16 });
+  else s.y -= 12;
 
-  s.testo('Dati della Partecipante', { size: 12, bold: true, gap: 8 });
+  s.testo(m.logo ? 'Dati della Partecipante' : 'Dati del Partecipante', { size: 12, bold: true, gap: 8 });
   s.testo(`Nome e Cognome: ${d.nome}`);
   s.testo(`Indirizzo Email: ${d.email}`);
   if (d.telefono) s.testo(`Numero di Telefono: ${d.telefono}`);
@@ -76,11 +125,16 @@ export async function generaPresaVisione(d: DatiPresaVisione, firma?: FirmaPresa
   }
   s.y -= 10;
 
-  s.testo('Nota di Riservatezza e Impegno alla Non Divulgazione', { size: 12, bold: true, gap: 8 });
-  RISERVATEZZA.forEach((t, i) => s.testo(t, { indent: t.startsWith('•') ? 12 : 0, gap: i === RISERVATEZZA.length - 1 ? 14 : 6 }));
+  if (m.riservatezza.length) {
+    s.testo('Nota di Riservatezza e Impegno alla Non Divulgazione', { size: 12, bold: true, gap: 8 });
+    m.riservatezza.forEach((t, i) => s.testo(t, { indent: t.startsWith('•') ? 12 : 0, gap: i === m.riservatezza.length - 1 ? 14 : 6 }));
+  }
 
   s.testo('Condizioni Generali', { size: 12, bold: true, gap: 8 });
-  for (const [titolo, corpo] of CLAUSOLE_LUCE) s.testo(`${titolo} ${corpo}`, { gap: 8 });
+  for (const c of m.condizioni) {
+    if (!c.testo) s.testo(c.titolo, { bold: true, gap: 6 });
+    else s.testo(c.titolo ? `${c.titolo} ${c.testo}` : c.testo, { gap: 8 });
+  }
 
   s.y -= 6;
   s.testo('Consenso al Trattamento dei Dati Personali', { size: 12, bold: true, gap: 8 });

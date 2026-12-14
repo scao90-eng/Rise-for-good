@@ -43,7 +43,7 @@ export default function Chat() {
     <div className="chat">
       {!msgs.length && (
         <div className="card card-b">
-          <p style={{ marginBottom: 12 }}>Ciao! Conosco studentesse, rate, fatture e movimenti aggiornati a questo momento. Prova a chiedermi:</p>
+          <p style={{ marginBottom: 12 }}>Ciao! Conosco iscritti di LUCE e Bootcamp, rate, fatture e movimenti aggiornati a questo momento. Prova a chiedermi:</p>
           <div className="chips">{SUGGERIMENTI.map((s) => <button key={s} className="chip" type="button" onClick={() => invia(s)}>{s}</button>)}</div>
         </div>
       )}

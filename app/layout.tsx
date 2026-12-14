@@ -9,8 +9,8 @@ const ui = Inter({ subsets: ['latin'], variable: '--f-ui' });
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: { default: 'LUCE Gestionale', template: '%s · LUCE' },
-  description: 'Studentesse, rate, fatture e documenti di LUCE Danza Somatica e Terapeutica.',
+  title: { default: 'Rise for Good · Gestionale', template: '%s · Rise for Good' },
+  description: 'Gestionale RISE FOR GOOD S.L.: LUCE, Bootcamp Forza per il bene, rate, fatture e documenti.',
   robots: { index: false, follow: false },
 };
 

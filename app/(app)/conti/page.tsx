@@ -14,10 +14,19 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
   const annoCorrente = Number(oggi().slice(0, 4));
   const anno = Number(searchParams.anno) || annoCorrente;
   const da = `${anno}-01-01`, a = `${anno + 1}-01-01`;
-  const [{ data: rate }, { data: mov }] = await Promise.all([
-    supabase.from('rate').select('importo, pagata_il, metodo').gte('pagata_il', da).lt('pagata_il', a),
+  const [{ data: rate }, { data: mov }, { data: attivita }] = await Promise.all([
+    supabase.from('rate').select('importo, pagata_il, metodo, iscrizioni(percorsi(attivita_id))').gte('pagata_il', da).lt('pagata_il', a),
     supabase.from('movimenti').select('*').gte('data', da).lt('data', a).order('data', { ascending: false }),
+    supabase.from('attivita').select('id, nome').order('ordine'),
   ]);
+  const nomeAttivita = new Map((attivita ?? []).map((x) => [x.id, x.nome]));
+  // Per attività: entrate (rate + altre entrate), costi diretti (spese e commissioni attribuite).
+  const perAtt = new Map<string, { entrate: number; costi: number }>();
+  const voce = (id: string | null | undefined) => {
+    const k = id ?? '';
+    if (!perAtt.has(k)) perAtt.set(k, { entrate: 0, costi: 0 });
+    return perAtt.get(k)!;
+  };
 
   const mesi = Array.from({ length: 12 }, (_, i) => ({ k: `${anno}-${String(i + 1).padStart(2, '0')}`, entrate: 0, uscite: 0 }));
   const idx = (d: string) => Number(d.slice(5, 7)) - 1;
@@ -26,12 +35,15 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
   for (const r of rate ?? []) {
     const imp = Number(r.importo), c = commissione(r.metodo, imp);
     rateIncassate += imp; commissioni += c;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const att = (r.iscrizioni as any)?.percorsi?.attivita_id as string | undefined;
+    voce(att).entrate += imp; voce(att).costi += c;
     mesi[idx(r.pagata_il!)].entrate += imp; mesi[idx(r.pagata_il!)].uscite += c;
   }
   for (const m of mov ?? []) {
     const imp = Number(m.importo);
-    if (m.tipo === 'entrata') { altreEntrate += imp; mesi[idx(m.data)].entrate += imp; }
-    else if (m.tipo === 'spesa') { spese += imp; mesi[idx(m.data)].uscite += imp; perCategoria[m.categoria] = (perCategoria[m.categoria] ?? 0) + imp; }
+    if (m.tipo === 'entrata') { altreEntrate += imp; mesi[idx(m.data)].entrate += imp; voce(m.attivita_id).entrate += imp; }
+    else if (m.tipo === 'spesa') { spese += imp; mesi[idx(m.data)].uscite += imp; perCategoria[m.categoria] = (perCategoria[m.categoria] ?? 0) + imp; voce(m.attivita_id).costi += imp; }
     else dividendi += imp;
   }
   const entrate = rateIncassate + altreEntrate;
@@ -53,6 +65,26 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
           <div className={`card kpi ${margine >= 0 ? 'good' : 'crit'}`}><div className="lab">Margine (prima delle imposte)</div><div className="val">{euro(margine)}</div><div className="note">{entrate ? Math.round((margine / entrate) * 100) : 0}% delle entrate</div></div>
           <div className="card kpi"><div className="lab">Dividendi distribuiti</div><div className="val">{euro(dividendi)}</div><div className="note">non sono spese: escono dall&apos;utile</div></div>
         </div>
+
+        <section className="card" style={{ marginTop: 18 }}>
+          <div className="card-h"><h2>Per attività</h2><div className="sp" /><span className="muted" style={{ fontSize: 12 }}>costi diretti: spese assegnate all&apos;attività e commissioni sulle sue rate</span></div>
+          <div className="tbl-scroll"><table className="tbl">
+            <thead><tr><th>Attività</th><th className="num">Entrate</th><th className="num">Costi diretti</th><th className="num">Margine diretto</th></tr></thead>
+            <tbody>
+              {[...(attivita ?? []).map((x) => x.id), ''].filter((k) => perAtt.has(k)).map((k) => {
+                const v = perAtt.get(k)!;
+                return (
+                  <tr key={k || 'gen'}>
+                    <td>{k ? <b>{nomeAttivita.get(k)}</b> : <span className="muted">Generali (tutta la società)</span>}</td>
+                    <td className="num">{euro(v.entrate)}</td><td className="num">{euro(v.costi)}</td>
+                    <td className="num"><b>{euro(v.entrate - v.costi)}</b></td>
+                  </tr>
+                );
+              })}
+              {!perAtt.size && <tr><td colSpan={4} className="empty">Nessun movimento nel {anno}.</td></tr>}
+            </tbody>
+          </table></div>
+        </section>
 
         <div className="grid g2" style={{ marginTop: 18, gridTemplateColumns: '1.6fr 1fr' }}>
           <section className="card">
@@ -103,6 +135,13 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
               <div><label className="fld" htmlFor="descrizione">Descrizione</label><input id="descrizione" name="descrizione" className="fin" required placeholder="Es. Meta Ads gennaio, gestoría trimestre…" /></div>
               <div><label className="fld" htmlFor="metodo">Metodo</label><select id="metodo" name="metodo" className="fin" defaultValue="bonifico">{METODI.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></div>
             </div>
+            <div className="frow r3">
+              <div><label className="fld" htmlFor="m_attivita">Attività</label>
+                <select id="m_attivita" name="attivita_id" className="fin" defaultValue="">
+                  <option value="">Generale (tutta la società)</option>
+                  {(attivita ?? []).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+                </select></div>
+            </div>
             <div style={{ marginTop: 14 }}><SubmitButton pendingText="Salvo…">Registra</SubmitButton></div>
           </form>
         </section>
@@ -110,19 +149,20 @@ export default async function ContiPage({ searchParams }: { searchParams: { anno
         <div className="sec-label">Movimenti {anno}</div>
         <div className="card tbl-scroll">
           <table className="tbl">
-            <thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Descrizione</th><th className="num">Importo</th><th /></tr></thead>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Attività</th><th>Categoria</th><th>Descrizione</th><th className="num">Importo</th><th /></tr></thead>
             <tbody>
               {(mov ?? []).map((m) => (
                 <tr key={m.id}>
                   <td>{data(m.data)}</td>
                   <td><span className={`badge ${m.tipo === 'entrata' ? 'good' : m.tipo === 'spesa' ? 'muted' : 'gold'}`}>{m.tipo === 'entrata' ? 'Entrata' : m.tipo === 'spesa' ? 'Spesa' : 'Dividendo'}</span></td>
+                  <td className="muted">{m.attivita_id ? nomeAttivita.get(m.attivita_id) : 'Generale'}</td>
                   <td className="muted">{categoriaLabel(m.tipo, m.categoria)}</td>
                   <td>{m.descrizione}</td>
                   <td className="num">{m.tipo === 'entrata' ? '+' : '−'}{euro(m.importo)}</td>
                   <td><form action={eliminaMovimento}><input type="hidden" name="id" value={m.id} /><button className="btn sm ghost" type="submit" aria-label="Elimina movimento">✕</button></form></td>
                 </tr>
               ))}
-              {!mov?.length && <tr><td colSpan={6} className="empty">Nessun movimento registrato nel {anno}. Le rate pagate sono già contate nelle entrate.</td></tr>}
+              {!mov?.length && <tr><td colSpan={7} className="empty">Nessun movimento registrato nel {anno}. Le rate pagate sono già contate nelle entrate.</td></tr>}
             </tbody>
           </table>
         </div>

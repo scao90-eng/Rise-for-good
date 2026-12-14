@@ -17,6 +17,7 @@ export async function aggiungiMovimento(formData: FormData) {
   const { error } = await supabase.from('movimenti').insert({
     tipo, categoria: str(formData, 'categoria') || 'altro', descrizione, importo,
     data: str(formData, 'data') || oggi(), metodo: str(formData, 'metodo') || null,
+    attivita_id: str(formData, 'attivita_id') || null,
   });
   if (error) fail(back, 'Salvataggio non riuscito.');
   revalidatePath('/', 'layout');

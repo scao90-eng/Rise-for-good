@@ -15,10 +15,9 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
   return (
     <main className="pub">
       <div className="pub-card">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="pub-logo" src="/luce-logo.jpg" alt="LUCE Danza Somatica e Terapeutica" />
+        <p className="pub-brand">Rise for Good</p>
         <h1 className="pub-title">Gestionale</h1>
-        <p className="pub-sub">Studentesse, rate, fatture e documenti</p>
+        <p className="pub-sub">Iscritti, rate, fatture e documenti</p>
         {searchParams.ok === 'reset' && <div className="banner ok">Se l&apos;email è registrata, riceverai il link per reimpostare la password.</div>}
         {error && <div className="banner err" role="alert">{error}</div>}
         <form action={signIn}>

@@ -84,8 +84,9 @@ create table if not exists societa (
   email text not null default 'istitutointluce@gmail.com',
   telefono text not null default '',
   iban text not null default '',
-  -- Imposta indiretta in fattura (a Ceuta si applica l'IPSI, non l'IVA): da confermare con il gestor.
-  imposta_nome text not null default 'IPSI',
+  -- Imposta indiretta in fattura: con aliquota 0 la riga non compare e vale la nota in fattura
+  -- (dicitura concordata con il gestor, es. vendite fuori Ceuta).
+  imposta_nome text not null default '',
   imposta_aliquota numeric(5,2) not null default 0,
   nota_fattura text not null default '',
   serie_fattura text not null default 'F',
@@ -96,6 +97,8 @@ create table if not exists societa (
   updated_at timestamptz not null default now()
 );
 insert into societa (id) values (1) on conflict (id) do nothing;
+-- Niente IPSI: le vendite sono quasi tutte fuori Ceuta (la nota in fattura riporta la dicitura del gestor).
+update societa set imposta_nome = '' where imposta_nome = 'IPSI' and imposta_aliquota = 0;
 
 -- ---------------------------------------------------------------------
 -- Percorsi / edizioni (LUCE Marzo '27, Il Corpo al Centro, Formazione continua…)
@@ -195,6 +198,8 @@ create table if not exists fatture (
 
 -- Emette una fattura con il prossimo numero libero (nessun buco, nessun doppione).
 -- Importo inteso come TOTALE incassato: l'imposta viene scorporata.
+-- La firma della funzione è cambiata (attività): via la versione precedente.
+drop function if exists emetti_fattura(text, text, numeric, date, uuid, uuid, text, text, metodo_pagamento, date);
 create or replace function emetti_fattura(
   p_cliente_nome text,
   p_descrizione text,
@@ -205,7 +210,8 @@ create or replace function emetti_fattura(
   p_cliente_nif text default null,
   p_cliente_indirizzo text default null,
   p_metodo metodo_pagamento default null,
-  p_data_pagamento date default null
+  p_data_pagamento date default null,
+  p_attivita_id uuid default null
 ) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -214,6 +220,7 @@ declare
   v_numero int;
   v_imponibile numeric(10,2);
   v_id uuid;
+  v_attivita uuid := p_attivita_id;
 begin
   if not is_admin() then
     raise exception 'Solo un admin può emettere fatture';
@@ -222,6 +229,12 @@ begin
   if p_data < s.fatturazione_dal or coalesce(p_data_pagamento, p_data) < s.fatturazione_dal then
     raise exception 'La società fattura i pagamenti dal %: quelli precedenti li fatturava Marta.', to_char(s.fatturazione_dal, 'DD/MM/YYYY');
   end if;
+  -- Attività della fattura: quella indicata, altrimenti quella del percorso della rata.
+  if v_attivita is null and p_rata_id is not null then
+    select pc.attivita_id into v_attivita
+      from rate r join iscrizioni i on i.id = r.iscrizione_id join percorsi pc on pc.id = i.percorso_id
+      where r.id = p_rata_id;
+  end if;
   perform pg_advisory_xact_lock(hashtext('fattura:' || s.serie_fattura || ':' || v_anno));
   select coalesce(max(numero), 0) + 1 into v_numero
     from fatture where serie = s.serie_fattura and anno = v_anno;
@@ -229,7 +242,7 @@ begin
   insert into fatture (serie, anno, numero, data_emissione, persona_id, rata_id,
     cliente_nome, cliente_nif, cliente_indirizzo, descrizione,
     imponibile, imposta_nome, imposta_aliquota, imposta_importo, totale,
-    metodo, data_pagamento, emittente)
+    metodo, data_pagamento, emittente, attivita_id)
   values (s.serie_fattura, v_anno, v_numero, p_data, p_persona_id, p_rata_id,
     p_cliente_nome, p_cliente_nif, p_cliente_indirizzo, p_descrizione,
     v_imponibile, s.imposta_nome, s.imposta_aliquota, p_totale - v_imponibile, p_totale,
@@ -237,7 +250,7 @@ begin
     jsonb_build_object('ragione_sociale', s.ragione_sociale, 'nif', s.nif,
       'indirizzo', s.indirizzo, 'cap', s.cap, 'citta', s.citta, 'provincia', s.provincia,
       'paese', s.paese, 'email', s.email, 'telefono', s.telefono, 'iban', s.iban,
-      'nota_fattura', s.nota_fattura))
+      'nota_fattura', s.nota_fattura), v_attivita)
   returning id into v_id;
   return v_id;
 end $$;
@@ -280,6 +293,47 @@ create table if not exists documenti (
 create index if not exists documenti_persona_idx on documenti (persona_id);
 
 -- ---------------------------------------------------------------------
+-- Attività della società: LUCE, Bootcamp, Direzione commerciale…
+-- Ognuna ha i suoi percorsi, il suo documento da firmare e i suoi collaboratori;
+-- la numerazione delle fatture resta unica per tutta la società.
+-- ---------------------------------------------------------------------
+create table if not exists attivita (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  nome text not null,
+  ha_iscrizioni boolean not null default true,   -- false: solo fatture libere (es. direzione commerciale)
+  firma_richiesta boolean not null default true, -- all'iscrizione parte il link di firma
+  doc_titolo text not null default 'Presa visione e conferma iscrizione',
+  doc_sottotitolo text not null default '',
+  doc_testo text,                                -- condizioni; vuoto = testo standard LUCE (solo per LUCE)
+  logo boolean not null default false,           -- logo LUCE su pagina di firma e PDF
+  ordine int not null default 0,
+  attiva boolean not null default true,
+  created_at timestamptz not null default now()
+);
+insert into attivita (slug, nome, ha_iscrizioni, firma_richiesta, doc_sottotitolo, logo, ordine) values
+  ('luce', 'LUCE', true, true, 'Marta Schiabel - Istituto Internazionale LUCE Danza Somatica e Terapeutica©', true, 1),
+  ('bootcamp', 'Bootcamp Forza per il bene', true, true, '', false, 2),
+  ('direzione', 'Direzione commerciale', false, false, '', false, 3)
+on conflict (slug) do nothing;
+
+alter table percorsi add column if not exists attivita_id uuid references attivita(id);
+update percorsi set attivita_id = (select id from attivita where slug = 'luce') where attivita_id is null;
+alter table percorsi alter column attivita_id set not null;
+alter table fatture add column if not exists attivita_id uuid references attivita(id);
+update fatture f set attivita_id = pc.attivita_id
+  from rate r join iscrizioni i on i.id = r.iscrizione_id join percorsi pc on pc.id = i.percorso_id
+  where f.rata_id = r.id and f.attivita_id is null;
+alter table movimenti add column if not exists attivita_id uuid references attivita(id);
+
+-- Su quali attività lavora ogni collaboratore (uno, entrambe, …)
+create table if not exists collaboratori_attivita (
+  profilo_id uuid not null references profili(id) on delete cascade,
+  attivita_id uuid not null references attivita(id) on delete cascade,
+  primary key (profilo_id, attivita_id)
+);
+
+-- ---------------------------------------------------------------------
 -- updated_at automatico
 -- ---------------------------------------------------------------------
 create or replace function touch_updated_at() returns trigger
@@ -305,6 +359,8 @@ alter table iscrizioni enable row level security;
 alter table rate      enable row level security;
 alter table fatture   enable row level security;
 alter table movimenti enable row level security;
+alter table attivita  enable row level security;
+alter table collaboratori_attivita enable row level security;
 alter table documenti enable row level security;
 
 -- Funzioni di supporto per le policy (evitano ricorsioni tra tabelle).
@@ -316,6 +372,15 @@ create or replace function persona_visibile(p_persona uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from persone where id = p_persona and creato_da = auth.uid())
       or exists (select 1 from iscrizioni where persona_id = p_persona and tutor_id = auth.uid());
+$$;
+create or replace function collabora_a(p_attivita uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from collaboratori_attivita where profilo_id = auth.uid() and attivita_id = p_attivita);
+$$;
+create or replace function percorso_consentito(p_percorso uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from percorsi p join collaboratori_attivita c on c.attivita_id = p.attivita_id
+                 where p.id = p_percorso and c.profilo_id = auth.uid());
 $$;
 
 do $$
@@ -335,7 +400,7 @@ create policy societa_sel on societa for select to authenticated using (is_staff
 create policy societa_upd on societa for update to authenticated using (is_admin()) with check (is_admin());
 
 -- percorsi
-create policy percorsi_sel on percorsi for select to authenticated using (is_staff());
+create policy percorsi_sel on percorsi for select to authenticated using (is_admin() or (is_staff() and collabora_a(attivita_id)));
 create policy percorsi_adm on percorsi for all to authenticated using (is_admin()) with check (is_admin());
 
 -- persone
@@ -350,13 +415,20 @@ create policy persone_tutor_upd on persone for update to authenticated
 -- iscrizioni
 create policy iscr_adm on iscrizioni for all to authenticated using (is_admin()) with check (is_admin());
 create policy iscr_tutor_sel on iscrizioni for select to authenticated using (is_staff() and tutor_id = auth.uid());
-create policy iscr_tutor_ins on iscrizioni for insert to authenticated with check (is_staff() and tutor_id = auth.uid());
+create policy iscr_tutor_ins on iscrizioni for insert to authenticated
+  with check (is_staff() and tutor_id = auth.uid() and percorso_consentito(percorso_id));
 
 -- rate: la tutor crea il piano e lo vede; segnare i pagamenti è solo admin
 create policy rate_adm on rate for all to authenticated using (is_admin()) with check (is_admin());
 create policy rate_tutor_sel on rate for select to authenticated using (is_staff() and tutor_di_iscrizione(iscrizione_id));
 create policy rate_tutor_ins on rate for insert to authenticated
   with check (is_staff() and tutor_di_iscrizione(iscrizione_id) and pagata_il is null);
+
+-- attività: tutti le leggono, solo admin le modifica; assegnazioni: ognuno vede le proprie
+create policy attivita_sel on attivita for select to authenticated using (is_staff());
+create policy attivita_adm on attivita for all to authenticated using (is_admin()) with check (is_admin());
+create policy collab_sel on collaboratori_attivita for select to authenticated using (profilo_id = auth.uid() or is_admin());
+create policy collab_adm on collaboratori_attivita for all to authenticated using (is_admin()) with check (is_admin());
 
 -- fatture e movimenti: solo admin (le fatture non si cancellano: si annullano)
 create policy fatture_sel on fatture for select to authenticated using (is_admin());
@@ -373,9 +445,9 @@ create policy doc_tutor_ins on documenti for insert to authenticated with check 
 grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
-grant execute on function is_admin(), is_staff(), tutor_di_iscrizione(uuid), persona_visibile(uuid) to authenticated;
-grant execute on function emetti_fattura(text, text, numeric, date, uuid, uuid, text, text, metodo_pagamento, date) to authenticated;
-revoke execute on function emetti_fattura(text, text, numeric, date, uuid, uuid, text, text, metodo_pagamento, date) from anon, public;
+grant execute on function is_admin(), is_staff(), tutor_di_iscrizione(uuid), persona_visibile(uuid), collabora_a(uuid), percorso_consentito(uuid) to authenticated;
+grant execute on function emetti_fattura(text, text, numeric, date, uuid, uuid, text, text, metodo_pagamento, date, uuid) to authenticated;
+revoke execute on function emetti_fattura(text, text, numeric, date, uuid, uuid, text, text, metodo_pagamento, date, uuid) from anon, public;
 
 -- ---------------------------------------------------------------------
 -- Storage: bucket privato per i PDF (accesso solo dal server con link temporanei)

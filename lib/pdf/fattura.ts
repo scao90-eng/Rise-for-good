@@ -95,8 +95,11 @@ export async function generaFattura(f: FatturaPdf): Promise<Uint8Array> {
     page.drawText(v, { x: xImporte - f2.widthOfTextAtSize(v, bold ? 11 : 10), y: s.y - 10, size: bold ? 11 : 10, font: f2 });
     s.y -= bold ? 18 : 15;
   };
-  riga('Base imponible', eur.format(Number(f.imponibile)));
-  riga(`${f.imposta_nome || 'Impuesto'} (${Number(f.imposta_aliquota).toLocaleString('es-ES')} %)`, eur.format(Number(f.imposta_importo)));
+  // Senza imposta (vendite fuori Ceuta) niente righe d'imposta: vale la nota in fattura.
+  if (Number(f.imposta_aliquota) > 0) {
+    riga('Base imponible', eur.format(Number(f.imponibile)));
+    riga(`${f.imposta_nome || 'Impuesto'} (${Number(f.imposta_aliquota).toLocaleString('es-ES')} %)`, eur.format(Number(f.imposta_importo)));
+  }
   riga('TOTAL', eur.format(Number(f.totale)), true);
   s.y -= 16;
 

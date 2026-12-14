@@ -44,6 +44,7 @@ export async function fatturaLibera(formData: FormData) {
     p_data: str(formData, 'data') || oggi(), p_persona_id: str(formData, 'persona_id') || null, p_rata_id: null,
     p_cliente_nif: str(formData, 'cliente_nif') || null, p_cliente_indirizzo: str(formData, 'cliente_indirizzo') || null,
     p_metodo: str(formData, 'metodo') || null, p_data_pagamento: dataPag,
+    p_attivita_id: str(formData, 'attivita_id') || null,
   });
   if (error) return fail(back, 'Fattura non emessa: ' + error.message);
   // Registra anche l'entrata nei conti, se richiesto.
@@ -51,6 +52,7 @@ export async function fatturaLibera(formData: FormData) {
     await supabase.from('movimenti').insert({
       tipo: 'entrata', categoria: str(formData, 'categoria') || 'altro', descrizione: `${descrizione} — ${cliente}`,
       importo: totale, data: dataPag || oggi(), metodo: str(formData, 'metodo') || null,
+      attivita_id: str(formData, 'attivita_id') || null,
     });
   }
   revalidatePath('/', 'layout');

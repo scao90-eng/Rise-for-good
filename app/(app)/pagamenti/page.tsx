@@ -49,7 +49,7 @@ export default async function PagamentiPage({ searchParams }: { searchParams: { 
         </div>
         <div className="card tbl-scroll">
           <table className="tbl">
-            <thead><tr><th>Studentessa</th><th>Voce</th><th>Scadenza</th><th className="num">Importo</th><th>Stato</th><th>{f === 'pagate' ? 'Pagata / fattura' : 'Registra pagamento'}</th></tr></thead>
+            <thead><tr><th>Persona</th><th>Voce</th><th>Scadenza</th><th className="num">Importo</th><th>Stato</th><th>{f === 'pagate' ? 'Pagata / fattura' : 'Registra pagamento'}</th></tr></thead>
             <tbody>
               {rate.map((r) => (
                 <tr key={r.id}>

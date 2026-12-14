@@ -22,6 +22,13 @@ where a.slug = 'luce'
       and p.edizione = e.edizione
   );
 
+-- Per i nuovi link resta aperta solo Marzo 2027 (prezzo scritto a mano nel link).
+-- Settembre e Ottobre 2026 restano salvate, chiuse, per le vecchie rate.
+update percorsi p set attivo = false
+from attivita a
+where a.slug = 'luce' and p.attivita_id = a.id
+  and p.edizione in ('Settembre 2026', 'Ottobre 2026') and p.attivo;
+
 -- mese di inizio (serve anche per ordinarle: la più recente in alto)
 update percorsi p set data_inizio = e.inizio::date
 from attivita a, (values ('Settembre 2026', '2026-09-01'), ('Ottobre 2026', '2026-10-01'), ('Marzo 2027', '2027-03-01')) as e(edizione, inizio)
@@ -125,7 +132,7 @@ cross join (values
 where a.slug = 'supervisione'
   and not exists (select 1 from percorsi p where p.attivita_id = a.id and p.nome = s.nome);
 
--- Controllo: deve mostrare 3 percorsi LUCE e 2 di Supervisione
-select a.nome as attivita, p.nome as percorso, p.edizione, p.prezzo_listino
+-- Controllo: 3 percorsi LUCE (solo Marzo 2027 aperta) e 2 di Supervisione
+select a.nome as attivita, p.nome as percorso, p.edizione, p.attivo as aperta, p.prezzo_listino
 from percorsi p join attivita a on a.id = p.attivita_id
 order by a.ordine, p.nome, p.edizione;
